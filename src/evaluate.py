@@ -70,7 +70,7 @@ def main():
     fake, sec = generate(model, targs, a.sampler, a.steps, a.n, dev, a.seed)
     res = {"name": a.name, "ckpt": a.ckpt, "objective": targs["objective"], "schedule": targs.get("schedule"),
            "train_steps": targs["steps"], "train_seed": targs["seed"], "sampler": a.sampler,
-           "sampler_steps": targs["T"] if a.sampler == "ddpm" else a.steps, "n_generated": a.n, "ema": not a.no_ema_weights,
+           "sampler_steps": targs["T"] if a.sampler == "ddpm" else a.steps, "n_generated": a.n, "ema": (not a.no_ema_weights) and not targs.get("no_ema", False),
            "sec_per_1000_images": round(sec / a.n * 1000, 2), "n_test_reference": len(test)}
     res["fid"] = compute_fid(test, fake, dev)
     if not a.skip_kid:
