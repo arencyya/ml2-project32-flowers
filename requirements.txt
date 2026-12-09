@@ -1,0 +1,10 @@
+# torch/torchvision are the Colab T4 versions the experiments ran on; the other pins are from the CPU test environment (Python 3.13). On Colab you can keep its preinstalled torch/torchvision
+# and install only the rest: pip install torchmetrics torch-fidelity
+torch==2.14.1
+torchvision==0.29.1
+torchmetrics==1.9.0
+torch-fidelity==0.4.0
+numpy==2.5.3
+scipy==1.18.1
+matplotlib==3.11.2
+pillow==12.3.0

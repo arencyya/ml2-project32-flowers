@@ -1,0 +1,12 @@
+# data and model weights are not committed (weights ~69 MB each; the dataset is downloaded by src/data.py)
+data/
+runs/
+outputs/
+*.pt
+*.pth
+*.npz
+*.zip
+__pycache__/
+.ipynb_checkpoints/
+_incoming/
+*.log

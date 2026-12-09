@@ -1,0 +1,21 @@
+{
+  "name": "linear_s0_ddim50",
+  "ckpt": "runs/linear_s0/ckpt.pt",
+  "objective": "ddpm",
+  "schedule": "linear",
+  "train_steps": 10000,
+  "train_seed": 0,
+  "sampler": "ddim",
+  "sampler_steps": 50,
+  "n_generated": 1643,
+  "ema": true,
+  "sec_per_1000_images": 255.25,
+  "n_test_reference": 1643,
+  "fid": 111.62599182128906,
+  "kid_mean": 0.06682940572500229,
+  "kid_std": 0.002492588711902499,
+  "nn_gen_median": 0.4982391893863678,
+  "nn_test_median": 0.4424208104610443,
+  "nn_threshold_p5_of_test": 0.3233591616153717,
+  "frac_gen_closer_than_p5_test": 0.055386487394571304
+}

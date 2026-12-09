@@ -1,0 +1,21 @@
+{
+  "name": "flow_s0_euler20",
+  "ckpt": "runs/flow_s0/ckpt.pt",
+  "objective": "flow",
+  "schedule": "cosine",
+  "train_steps": 10000,
+  "train_seed": 0,
+  "sampler": "euler",
+  "sampler_steps": 20,
+  "n_generated": 1643,
+  "ema": true,
+  "sec_per_1000_images": 102.86,
+  "n_test_reference": 1643,
+  "fid": 56.33224868774414,
+  "kid_mean": 0.042229603976011276,
+  "kid_std": 0.003042783821001649,
+  "nn_gen_median": 0.3865100145339966,
+  "nn_test_median": 0.4424208104610443,
+  "nn_threshold_p5_of_test": 0.3233591616153717,
+  "frac_gen_closer_than_p5_test": 0.07242848724126816
+}
