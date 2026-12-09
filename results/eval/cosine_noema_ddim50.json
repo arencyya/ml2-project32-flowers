@@ -1,0 +1,19 @@
+{
+  "name": "cosine_noema_ddim50",
+  "ckpt": "runs/cosine_noema/ckpt.pt",
+  "objective": "ddpm",
+  "schedule": "cosine",
+  "train_steps": 10000,
+  "train_seed": 0,
+  "sampler": "ddim",
+  "sampler_steps": 50,
+  "n_generated": 1643,
+  "ema": false,
+  "sec_per_1000_images": 256.55,
+  "n_test_reference": 1643,
+  "fid": 136.09954833984375,
+  "nn_gen_median": 0.5074310302734375,
+  "nn_test_median": 0.4424208104610443,
+  "nn_threshold_p5_of_test": 0.3233591616153717,
+  "frac_gen_closer_than_p5_test": 0.05903834477066994
+}
