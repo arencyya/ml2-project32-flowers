@@ -1,4 +1,6 @@
 # Versions of the Colab (free T4) session of 2026-12-10 (Python 3.13); earlier runs used the Colab versions of their day.
+# Needs Python 3.11, 3.12 or 3.13 (numpy 2.4 / scipy 1.16 / pillow 13 require >= 3.11; matplotlib 3.10.0 has no wheels for 3.14).
+# On Windows the default torch wheel from PyPI is CPU-only; for an NVIDIA GPU install the CUDA build first (https://pytorch.org/get-started/locally/).
 # On Colab torch and torchvision are preinstalled (CUDA build); then only the following is needed:
 #   pip install torchmetrics==1.9.0 torch-fidelity==0.4.0
 torch==2.14.1

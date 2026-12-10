@@ -43,19 +43,41 @@ we only interpret large differences (flow matching vs DDPM, EMA, attention), not
 |---|---|---|
 | ![](results/eval/cosine_s0_ddim50_grid.png) | ![](results/eval/linear_s0_ddim50_grid.png) | ![](results/eval/flow_s0_euler20_grid.png) |
 
-## Fast generation from ready weights (about one minute, no training)
-The EMA weights (≈69 MB each) of the three models are attached to the GitHub Release `v1.0`
+## Fast generation from ready weights (no training)
+The EMA weights (about 69 MB each) of the three models are attached to the GitHub Release `v1.0`
 (`cosine_s0_ema.pt`, `linear_s0_ema.pt`, `flow_s0_ema.pt`, checksums in `SHA256SUMS.txt`).
 
-* **Colab:** open [`notebooks/demo_colab.ipynb`](notebooks/demo_colab.ipynb), choose a free T4 GPU and *Run all*.
-* **Command line:**
+* **Colab:** open [`notebooks/demo_colab.ipynb`](notebooks/demo_colab.ipynb), choose a free T4 GPU and *Run all* (about one minute).
+* **Your own computer (Windows, Linux, macOS):** needs **Python 3.11, 3.12 or 3.13** (the pinned packages have no wheels for older or newer versions).
+  Commands for Git Bash / Linux / macOS; in Windows PowerShell use `Invoke-WebRequest -OutFile` instead of `curl -L -o`, `venv\Scripts\activate`
+  instead of `source venv/bin/activate`, and run the commands one per line (no `&&`).
 ```bash
 git clone https://github.com/arencyya/ml2-project32-flowers.git && cd ml2-project32-flowers
-pip install -r requirements.txt            # on Colab torch/torchvision are preinstalled; sampling needs only those two
-mkdir weights && curl -L -o weights/flow_s0_ema.pt https://github.com/arencyya/ml2-project32-flowers/releases/download/v1.0/flow_s0_ema.pt
-python src/sample_grid.py --ckpt weights/flow_s0_ema.pt --out grid.png --n 64 --steps 20          # flow matching, Euler-20
-python src/sample_grid.py --ckpt weights/cosine_s0_ema.pt --out grid_ddpm.png --n 64 --steps 50   # DDPM, DDIM-50
+python -m venv venv && source venv/bin/activate      # Windows Git Bash: source venv/Scripts/activate
+pip install -r requirements.txt                      # see "Installing torch" below
+mkdir weights
+for m in flow linear cosine; do curl -L -o weights/${m}_s0_ema.pt https://github.com/arencyya/ml2-project32-flowers/releases/download/v1.0/${m}_s0_ema.pt; done
+curl -L -o weights/SHA256SUMS.txt https://github.com/arencyya/ml2-project32-flowers/releases/download/v1.0/SHA256SUMS.txt
+(cd weights && sha256sum -c SHA256SUMS.txt)          # macOS: shasum -a 256 -c SHA256SUMS.txt
+
+python src/sample_grid.py --ckpt weights/flow_s0_ema.pt   --out grid_flow.png   --n 16 --steps 20 --seed 1   # flow matching, Euler-20
+python src/sample_grid.py --ckpt weights/linear_s0_ema.pt --out grid_linear.png --n 16 --steps 50 --seed 1   # DDPM linear, DDIM-50
+python src/sample_grid.py --ckpt weights/cosine_s0_ema.pt --out grid_cosine.png --n 16 --steps 50 --seed 1   # DDPM cosine, DDIM-50
 ```
+The same `--seed` and `--n` give every model the same starting noise, so the grids can be compared tile by tile.
+Images are written 8 per row (`--n 16` gives 2 rows). Sampling is deterministic: the same command gives the same PNG.
+
+**Installing torch.** `pip install -r requirements.txt` installs the default torch build from PyPI: on Windows this is **CPU only**
+(on Linux it is a CUDA build). The first install downloads a few hundred MB and can take 10-15 minutes on a slow connection.
+For an NVIDIA GPU on Windows install the CUDA build first, using the command from <https://pytorch.org/get-started/locally/>, then run
+`pip install -r requirements.txt`. Sampling uses the GPU automatically when `torch.cuda.is_available()` is true.
+
+**Speed.** One network call costs about the same for every model, so time is proportional to the number of steps.
+Measured on a laptop CPU (Intel i5-12450H, 8 threads, 16 images): flow matching Euler-20 about 22 s, DDPM DDIM-50 about 54 s.
+
+**Scripts that need `runs/<name>/ckpt.pt`.** `src/qualitative_grid.py` and `src/feature_memorization.py` load `runs/<name>/ckpt.pt`,
+while the release ships `<name>_ema.pt`. To use the released weights with them, copy each file to that path
+(for example `mkdir -p runs/flow_s0 && cp weights/flow_s0_ema.pt runs/flow_s0/ckpt.pt`, the same for `linear_s0` and `cosine_s0`).
 
 ## Repository layout
 ```
@@ -81,7 +103,7 @@ report/                LaTeX source of the report (main.tex, refs.bib, figures/)
 
 ## Reproducing the experiments (Colab free T4 or any CUDA GPU)
 ```bash
-pip install -r requirements.txt            # versions of the Colab session the experiments ran in (see the file)
+pip install -r requirements.txt            # Python 3.11-3.13; versions of the Colab session the experiments ran in (see the file)
 python src/data.py                      # downloads Flowers-102 (~330 MB), writes data/flowers64.npz and data/split_seed0.json
 python src/eda.py && python src/pca_baseline.py
 python src/check_fid.py --n 1643        # sanity check: must pass before any model is evaluated
@@ -107,4 +129,4 @@ responsible for the content. All models, losses, schedules, samplers and trainin
 from diffusion libraries); PyTorch, torchvision and TorchMetrics (+ torch-fidelity) are used as libraries.
 
 ## License
-MIT, see `LICENSE`. The Flowers-102 data set has its own terms (see the Oxford VGG page linked above); it is not part of this repository.
+MIT, see `LICENSE`. The Flowers-102 data set has its own terms (see the [Oxford VGG page](https://www.robots.ox.ac.uk/~vgg/data/flowers/102/)); it is not part of this repository.
