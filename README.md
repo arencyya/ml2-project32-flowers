@@ -94,11 +94,11 @@ python src/feature_memorization.py --runs cosine_s0:ddim:50 linear_s0:ddim:50 fl
 python src/aggregate.py --dir results/eval
 ```
 The data are **not** part of the repository (they are downloaded by `src/data.py`). Training uses only the train split (5728 images);
-the test split (1643 images) is used only for the final numbers. One training run takes about 1–1.5 h on a free Colab T4.
+the test split (1643 images) is used only for the final numbers. One training run takes about 1-1.5 h on a free Colab T4.
 The scripts assume `/content/project32` as the project directory on Colab.
 
 ## Authors
-Aren Ghazaryan — Yerevan State University.
+Aren Ghazaryan - Yerevan State University.
 
 ## Use of AI assistance
 The code and the report were developed with the help of an AI assistant (Claude, Anthropic); the team chose the project and the

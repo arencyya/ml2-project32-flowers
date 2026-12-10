@@ -105,7 +105,7 @@ Papers usually report these methods on large data sets with long training. Here 
 \label{fig:overview}
 \end{figure}
 
-The rest of the report is organized as follows. \Cref{sec:related} reviews related work, \cref{sec:data} describes the data, the preprocessing and a PCA baseline, \cref{sec:method} describes the models and the evaluation protocol, \cref{sec:results} reports results, ablations and memorization, \cref{sec:discussion} answers Q1--Q3 and lists limitations, and \cref{sec:conclusion} concludes.
+The rest of the report is organized as follows. \Cref{sec:related} reviews related work, \cref{sec:data} describes the data, the preprocessing and a PCA baseline, \cref{sec:method} describes the models and the evaluation protocol, \cref{sec:results} reports results, ablations and memorization, \cref{sec:discussion} answers Q1-Q3 and lists limitations, and \cref{sec:conclusion} concludes.
 
 \section{Literature review}\label{sec:related}
 
@@ -312,7 +312,7 @@ Flow matching & Euler, 20 & $\mathbf{56.3}$ & $\mathbf{0.042}\pm0.003$ & $\mathb
 \bottomrule
 \end{tabular}
 \end{table}
-\Cref{tab:main} compares the three models at a typical operating point. Flow matching is far better than both DDPM variants: its FID is about half, its KID is $37$--$46\%$ lower, and it is $2.4$ times faster per image than DDIM-50. The linear schedule beats the cosine schedule by $12.4$ FID points at 50 steps. Both KID standard deviations are small compared with the differences between models, so the ranking is not caused by sampling noise in the subsets. KID does not measure training-seed variance, however, and all three models were trained once. The qualitative grids in \cref{fig:grids} agree with the numbers: DDPM images are saturated with flat backgrounds and little texture, while flow-matching images contain petals, leaves and varied backgrounds at a level of detail that is reasonable for $64\times64$ pixels. Individual samples are still not realistic: petal shapes are often blurred or fused.
+\Cref{tab:main} compares the three models at a typical operating point. Flow matching is far better than both DDPM variants: its FID is about half, its KID is $37$-$46\%$ lower, and it is $2.4$ times faster per image than DDIM-50. The linear schedule beats the cosine schedule by $12.4$ FID points at 50 steps. Both KID standard deviations are small compared with the differences between models, so the ranking is not caused by sampling noise in the subsets. KID does not measure training-seed variance, however, and all three models were trained once. The qualitative grids in \cref{fig:grids} agree with the numbers: DDPM images are saturated with flat backgrounds and little texture, while flow-matching images contain petals, leaves and varied backgrounds at a level of detail that is reasonable for $64\times64$ pixels. Individual samples are still not realistic: petal shapes are often blurred or fused.
 
 \begin{figure}[t]
 \centering
@@ -333,9 +333,9 @@ Flow matching & Euler, 20 & $\mathbf{56.3}$ & $\mathbf{0.042}\pm0.003$ & $\mathb
 \toprule
 Model and sampler & 5 & 10 & 20 & 50 & 100\\
 \midrule
-DDPM cosine, DDIM & -- & $151.4$ & $129.7$ & $124.0$ & $125.4$\\
-DDPM linear, DDIM & -- & $164.2$ & $127.3$ & $111.6$ & $110.0$\\
-Flow matching, Euler & $69.0$ & $56.6$ & $56.3$ & $56.1$ & --\\
+DDPM cosine, DDIM & - & $151.4$ & $129.7$ & $124.0$ & $125.4$\\
+DDPM linear, DDIM & - & $164.2$ & $127.3$ & $111.6$ & $110.0$\\
+Flow matching, Euler & $69.0$ & $56.6$ & $56.3$ & $56.1$ & -\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -349,7 +349,7 @@ Flow matching, Euler & $69.0$ & $56.6$ & $56.3$ & $56.1$ & --\\
 
 \paragraph{Q1: schedules} With few steps the cosine schedule is better ($151.4$ against $164.2$ at 10 steps), at 20 steps the two schedules are about equal ($129.7$ and $127.3$, a difference we do not interpret), and with 50 or more steps the linear schedule is clearly better ($111.6$ against $124.0$ at 50 and $110.0$ against $125.4$ at 100 steps). A plausible reading of the 10-step result is that the cosine schedule keeps more of the coarse DDIM steps at moderate noise levels, where the image is still recoverable (\cref{fig:schedules}); we did not test this. The better quality of the linear schedule from 50 steps on goes against the motivation of the cosine schedule \citep{nichol2021}, and we did not investigate why. Neither schedule changes the qualitative picture of \cref{fig:overview}.
 
-\paragraph{Q2: number of steps and samplers} For both DDPM models FID decreases with the number of DDIM steps and saturates between 50 and 100 steps; going from 50 to 100 steps doubles the time (\cref{tab:main}, sampling time grows linearly: $51$, $103$, $244$--$255$ and $512$ s per $1000$ images for 10, 20, 50 and 100 steps) without a clear improvement. Flow matching is almost flat: Euler with only 10 steps ($56.6$, $51.8$ s per $1000$ images) is as good as with 50 steps ($56.1$), and even 5 steps give $69.0$ in $26.8$ s, which is better than the best DDPM+DDIM result ($110.0$ at 100 steps and $512$ s). At the same budget of network evaluations flow matching is therefore better than DDIM by $55$ to $108$ FID points. A caveat is that the DDPM networks are trained with 1000 discrete time steps and the flow network with a continuous time, so the comparison is between complete \emph{training and sampling pipelines} and not between samplers on a shared network.
+\paragraph{Q2: number of steps and samplers} For both DDPM models FID decreases with the number of DDIM steps and saturates between 50 and 100 steps; going from 50 to 100 steps doubles the time (\cref{tab:main}, sampling time grows linearly: $51$, $103$, $244$-$255$ and $512$ s per $1000$ images for 10, 20, 50 and 100 steps) without a clear improvement. Flow matching is almost flat: Euler with only 10 steps ($56.6$, $51.8$ s per $1000$ images) is as good as with 50 steps ($56.1$), and even 5 steps give $69.0$ in $26.8$ s, which is better than the best DDPM+DDIM result ($110.0$ at 100 steps and $512$ s). At the same budget of network evaluations flow matching is therefore better than DDIM by $55$ to $108$ FID points. A caveat is that the DDPM networks are trained with 1000 discrete time steps and the flow network with a continuous time, so the comparison is between complete \emph{training and sampling pipelines} and not between samplers on a shared network.
 
 \subsection{Ablation study}\label{sec:ablation}
 \begin{table}[h]
@@ -361,7 +361,7 @@ Flow matching, Euler & $69.0$ & $56.6$ & $56.3$ & $56.1$ & --\\
 \toprule
 Variant & FID $\downarrow$ & $\Delta$FID & Pixel-NN fraction\\
 \midrule
-Full model (EMA, flips, attention) & $124.0$ & -- & $0.056$\\
+Full model (EMA, flips, attention) & $124.0$ & - & $0.056$\\
 No EMA (raw weights) & $136.1$ & $+12.1$ & $0.059$\\
 No horizontal flips & $126.3$ & $+2.3$ & $0.057$\\
 No self-attention & $131.6$ & $+7.6$ & $0.066$\\
@@ -385,9 +385,9 @@ Model (sampler) & Median & Fraction & Median & Fraction\\
 DDPM cosine (DDIM-50) & $0.521$ & $0.056$ & $0.251$ & $0.000$\\
 DDPM linear (DDIM-50) & $0.498$ & $0.055$ & $0.229$ & $0.000$\\
 Flow matching (Euler-20) & $0.387$ & $0.072$ & $0.128$ & $0.001$\\
-Flow matching (Euler-50) & $0.413$ & $0.034$ & -- & --\\
-Flow matching (Euler-10) & $0.345$ & $0.275$ & -- & --\\
-Flow matching (Euler-5) & $0.288$ & $0.915$ & -- & --\\
+Flow matching (Euler-50) & $0.413$ & $0.034$ & - & -\\
+Flow matching (Euler-10) & $0.345$ & $0.275$ & - & -\\
+Flow matching (Euler-5) & $0.288$ & $0.915$ & - & -\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -407,7 +407,7 @@ Flow matching, Euler-20\\\includegraphics[width=\linewidth]{memfeat_flow_s0_eule
 
 \section{Discussion}\label{sec:discussion}
 
-\paragraph{Q1 (schedules)} Both schedules produce samples of limited quality at this training length. The cosine schedule is better when sampling with very few steps (10), the linear schedule is better with 50 steps or more, by $12$--$15$ FID points, and the two are equal at 20 steps. We did not vary $T$ and therefore cannot say whether the ranking depends on it. Because the differences between schedules ($12$--$15$ points) are comparable to the ablation effects and no seed variance was measured, we regard the schedule effect as suggestive rather than established.
+\paragraph{Q1 (schedules)} Both schedules produce samples of limited quality at this training length. The cosine schedule is better when sampling with very few steps (10), the linear schedule is better with 50 steps or more, by $12$-$15$ FID points, and the two are equal at 20 steps. We did not vary $T$ and therefore cannot say whether the ranking depends on it. Because the differences between schedules ($12$-$15$ points) are comparable to the ablation effects and no seed variance was measured, we regard the schedule effect as suggestive rather than established.
 
 \paragraph{Q2 (steps and samplers)} DDIM with 20 to 50 steps captures most of the attainable quality of the DDPM networks, and more steps do not help. Flow matching is much better and much cheaper: Euler with 10 steps reaches $56.6$ in $52$ s per $1000$ images, whereas DDIM-100 reaches $110.0$ in $512$ s. The difference between the DDPM and flow pipelines (at least $55$ FID points at equal compute) is the largest effect in this study, more than four times the largest ablation effect, which makes a seed artefact unlikely; this was not tested with repeated seeds. What we cannot say is \emph{why} it is so large. The DDPM samples are saturated and flat, which suggests an under-trained noise predictor or an effect of the $\hat\x_0$ clipping in \cref{eq:ddim}; we did not test these explanations, so they remain hypotheses. A longer training run may narrow the gap.
 
