@@ -75,8 +75,7 @@ src/qualitative_grid.py, src/plot_schedules.py   figures for the report
 tests/smoke_test.py    CPU smoke tests with fake data
 run_queue.sh, restore_and_eval.sh, run_ablations.sh, run_job.sh, make_bundle.sh   Colab job scripts
 notebooks/             demo_colab.ipynb (generate from released weights), project32_colab.ipynb (runner for training/evaluation jobs)
-results/               eval (JSON, grids, nearest-neighbour figures, summary), eda, pca, train_logs (loss logs and arguments of all runs),
-                       logs (job queue and evaluation logs), split_seed0.json (the exact train/val/test split)
+results/               eval (JSON, grids, nearest-neighbour figures, summary), eda, pca, train_logs of the ablations
 report/                LaTeX source of the report (main.tex, refs.bib, figures/) and main.pdf
 ```
 
@@ -102,9 +101,10 @@ The scripts assume `/content/project32` as the project directory on Colab.
 Aren Ghazaryan - Yerevan State University.
 
 ## Use of AI assistance
-The code and the report were developed with the help of an AI assistant (Claude, Anthropic); the team chose the project and the
-experiments, reviewed the results and is responsible for the content. All models, losses, schedules, samplers and training/evaluation
-scripts in `src/` are our own implementation; PyTorch, torchvision and TorchMetrics (+ torch-fidelity) are used as libraries.
+An AI assistant (Claude, Anthropic) was used throughout this project: to write and debug code, to draft the report and the slides, and to launch and
+monitor the experiments on Google Colab. The author selected the project, directed the experiments, checked the results against the output files and is
+responsible for the content. All models, losses, schedules, samplers and training/evaluation scripts in `src/` were implemented for this project (not copied
+from diffusion libraries); PyTorch, torchvision and TorchMetrics (+ torch-fidelity) are used as libraries.
 
 ## License
 To be added when the repository is made public.
