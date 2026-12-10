@@ -33,15 +33,18 @@ def main():
         return
     groups = {}
     for r in rows:
-        if r["sampler"] == "ddpm" or not r.get("ema", True): continue
+        if r["sampler"] == "ddpm" or not r.get("ema", True) or "_no" in r["name"]: continue  # skip ablations
         groups.setdefault((r["objective"], r.get("schedule"), r["sampler"], r["train_seed"]), []).append(r)
     groups = {k: v for k, v in groups.items() if len({r["sampler_steps"] for r in v}) >= 2}
     if not groups: return
     plt.figure(figsize=(5, 3.6))
+    nice = {("ddpm", "cosine", "ddim"): "DDPM, cosine schedule + DDIM", ("ddpm", "linear", "ddim"): "DDPM, linear schedule + DDIM",
+            ("flow", "cosine", "euler"): "flow matching + Euler"}
     for k, v in groups.items():
         v.sort(key=lambda r: r["sampler_steps"])
-        plt.plot([r["sampler_steps"] for r in v], [r["fid"] for r in v], "o-", label=f"{k[0]}/{k[1]}/{k[2]}")
-    plt.xscale("log"); plt.xlabel("sampling steps (NFE)"); plt.ylabel("FID (vs test)"); plt.legend(); plt.grid(alpha=.3)
+        plt.plot([r["sampler_steps"] for r in v], [r["fid"] for r in v], "o-", label=nice.get(k[:3], "/".join(map(str, k[:3]))))
+    plt.xscale("log"); plt.xlabel("sampling steps (number of network evaluations)"); plt.ylabel("FID on test split (lower is better)")
+    plt.xticks([5, 10, 20, 50, 100], ["5", "10", "20", "50", "100"]); plt.legend(loc="upper right", fontsize=8); plt.grid(alpha=.3)
     plt.tight_layout(); plt.savefig(f"{a.dir}/fig_fid_vs_steps.png", dpi=150)
 
 

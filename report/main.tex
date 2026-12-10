@@ -1,0 +1,431 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[sc]{mathpazo}
+\usepackage[scaled=0.92]{helvet}
+\linespread{1.06}
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=2.6cm,right=2.6cm,headheight=14pt]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools,bm}
+\usepackage{graphicx}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{booktabs,tabularx,multirow}
+\usepackage{siunitx}
+\usepackage[inline]{enumitem}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{authblk}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[most]{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\usepackage[round,authoryear]{natbib}
+\usepackage[colorlinks=true,linkcolor=NavyBlue,citecolor=NavyBlue,urlcolor=RoyalBlue]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+
+\graphicspath{{figures/}}
+\definecolor{accent}{HTML}{1B365D}
+\definecolor{guidebg}{HTML}{F3F6FB}
+\definecolor{notebg}{HTML}{FFF6E8}
+\definecolor{noteframe}{HTML}{E8562A}
+
+\titleformat{\section}{\sffamily\Large\bfseries\color{accent}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\sffamily\large\bfseries\color{accent}}{\thesubsection}{0.7em}{}
+\titleformat{\paragraph}[runin]{\sffamily\bfseries}{}{}{}[.]
+\captionsetup{font=small,labelfont={bf,sf},format=hang,margin=0.5em}
+\captionsetup[sub]{font=small,labelfont={bf,sf}}
+\setlist{itemsep=2pt,topsep=4pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\small\color{gray}Machine Learning II \textbullet\ Project Report}
+\fancyhead[R]{\sffamily\small\color{gray}Project 32 \textbullet\ Growing Flowers from Pure Noise}
+\fancyfoot[C]{\sffamily\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtheorem{definition}{Definition}
+\newtheorem{proposition}{Proposition}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\X}{\mathbf{X}}
+\newcommand{\x}{\mathbf{x}}
+\newcommand{\vect}[1]{\bm{#1}}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator{\tr}{tr}
+
+\newif\ifshowguide
+\showguidefalse
+\newcommand{\guide}[1]{\ifshowguide\begin{tcolorbox}[colback=guidebg,colframe=accent!40,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fontupper=\small\sffamily]\textbf{In short.} #1\end{tcolorbox}\fi}
+
+\title{\sffamily\bfseries\color{accent}Growing Flowers from Pure Noise:\\ DDPM, DDIM and Flow Matching on Oxford Flowers-102}
+
+\author[1]{Aren Ghazaryan}
+\author[1]{[Team member 2 --- name]}
+\author[1]{[Team member 3 --- name]}
+\affil[1]{Yerevan State University, Armenia}
+\renewcommand\Authfont{\sffamily\normalsize\bfseries}
+\renewcommand\Affilfont{\sffamily\small\mdseries}
+\date{}
+
+\begin{document}
+\maketitle
+\thispagestyle{fancy}
+
+\begin{abstract}
+\noindent Diffusion models generate images by learning to reverse a gradual noising process, but small data sets, short training and few sampling steps make their quality and their tendency to copy training images hard to judge. We study three questions on the Oxford Flowers-102 data set (8189 images, resized to $64\times64$ and split 70/10/20\% per class): how the noise schedule affects a denoising diffusion model (DDPM) (Q1), how the number of sampling steps and the choice between deterministic DDIM sampling and a flow-matching model with an Euler sampler trade quality for speed (Q2), and whether the models memorize training images (Q3). All models share one $17.2$-million-parameter U-Net written from scratch and are trained for 10\,000 steps on a free Colab GPU. We evaluate with the Fr\'echet inception distance (FID) and the kernel inception distance (KID) against the held-out test split, using the same 1643 generated images for every method. Flow matching with 20 Euler steps reaches an FID of $56.3$, while DDPM with DDIM-50 reaches $111.6$ (linear schedule) and $124.0$ (cosine schedule); a PCA-Gaussian baseline reaches $320.7$ and real training images $15.6$. Flow matching is also $2.4$ times faster per image. Removing the exponential moving average of the weights raises the FID by $12.1$ and removing self-attention by $7.6$. No model memorizes: in Inception-feature space no DDPM sample, and $0.1\%$ of flow samples, lies closer to a training image than $95\%$ of real test images. All results come from a single training seed, so differences of a few FID points are not interpreted.
+\end{abstract}
+
+\noindent\textbf{\sffamily Keywords:} diffusion models, DDIM, flow matching, image generation, FID, memorization
+
+\vspace{6pt}
+\hrule
+\vspace{8pt}
+
+\section{Introduction}\label{sec:intro}
+
+Generative models learn a distribution $p_{\text{data}}$ from examples and draw new samples from it. Denoising diffusion probabilistic models \citep[DDPM;][]{sohldickstein2015,ho2020} have become the standard approach for images: a fixed forward process gradually turns an image into Gaussian noise, and a neural network is trained to undo it step by step. Sampling then starts from pure noise and applies the learned reversal. This is powerful, but sampling is slow, because the original sampler needs one network evaluation for each of the $T=1000$ diffusion steps. Two lines of work address this. Deterministic samplers such as DDIM \citep{song2021ddim} reuse a trained DDPM with far fewer steps, and flow matching \citep{lipman2023,liu2023} trains a network to predict a velocity field along a straight path from noise to data, which can be integrated with a handful of Euler steps.
+
+Papers usually report these methods on large data sets with long training. Here we ask how they behave in a small-scale setting that a student team can reproduce on a free GPU: one data set of about eight thousand images, one network, ten thousand training steps. Small training sets also raise a safety question that large ones do not: a model that has seen each image more than a hundred times may simply memorize them \citep{carlini2023,somepalli2023}. We therefore study three questions, which we refer to throughout the report.
+
+\begin{enumerate}[label=\textbf{Q\arabic*.},leftmargin=2.4em]
+\item \textbf{Schedules.} How does the noise schedule (linear or cosine) of a DDPM affect the quality of samples, for different numbers of sampling steps?
+\item \textbf{Steps and samplers.} How does the number of sampling steps change FID and sampling time for DDIM, and how does a flow-matching model with an Euler sampler compare with DDPM+DDIM at the same number of network evaluations?
+\item \textbf{Memorization.} Do the generated images copy training images? We measure this with nearest-neighbour distances calibrated on held-out real images.
+\end{enumerate}
+
+\paragraph{Contributions} (i) A complete, from-scratch implementation of DDPM (linear and cosine schedules), DDIM and flow matching with a shared U-Net, mixed-precision training and EMA weights. (ii) A single evaluation protocol (test split, $N=1643$, FID and KID) used for every number in this report, with sanity checks and a PCA-based baseline. (iii) Sweeps over the number of sampling steps for all three models and ablations of EMA, horizontal flips and self-attention. (iv) A two-level memorization analysis in pixel space and in Inception-feature space. \Cref{fig:overview} shows what the models produce from identical initial noise.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{qualitative_same_noise.png}
+\caption{Samples from the three trained models. Each column starts from the \emph{same} initial noise; rows show DDPM with cosine and linear schedules (DDIM with 10 and 50 steps) and flow matching (Euler with 5 and 20 steps). The DDPM models share a coarse composition across step counts but produce saturated, flat colours; the flow-matching model gives more natural colours and texture.}
+\label{fig:overview}
+\end{figure}
+
+The rest of the report is organized as follows. \Cref{sec:related} reviews related work, \cref{sec:data} describes the data, the preprocessing and a PCA baseline, \cref{sec:method} describes the models and the evaluation protocol, \cref{sec:results} reports results, ablations and memorization, \cref{sec:discussion} answers Q1--Q3 and lists limitations, and \cref{sec:conclusion} concludes.
+
+\section{Literature review}\label{sec:related}
+
+\paragraph{Diffusion models} \citet{sohldickstein2015} introduced the idea of generating data by reversing a diffusion process, and \citet{ho2020} showed that a simple noise-prediction loss with a U-Net \citep{ronneberger2015} produces high-quality images. \citet{nichol2021} proposed the cosine noise schedule, which avoids destroying the image too early in the forward process, and \citet{dhariwal2021} showed that improved architectures with attention \citep{vaswani2017} let diffusion models surpass GANs on image synthesis. \citet{song2021sde} unified diffusion models and score matching through stochastic differential equations, and \citet{karras2022} analysed the design space of schedules, preconditioning and samplers. Our U-Net follows the design of \citet{ho2020} at a smaller size.
+
+\paragraph{Fast sampling and flow matching} \citet{song2021ddim} observed that a DDPM network can be used with a non-Markovian, deterministic sampler (DDIM) that skips most steps. Flow matching \citep{lipman2023} and rectified flow \citep{liu2023} replace the stochastic forward process by a straight-line interpolation between noise and data and regress the constant velocity along it. Sampling is the numerical solution of an ordinary differential equation and is accurate with few steps because the learned paths are nearly straight.
+
+\paragraph{Evaluation and memorization} The Fr\'echet inception distance \citep{heusel2017} compares Gaussian fits to Inception-v3 \citep{szegedy2016} features of real and generated images, and the kernel inception distance \citep{binkowski2018} is a less biased alternative for small samples. \citet{carlini2023} extracted near-copies of training images from large diffusion models, and \citet{somepalli2023} measured replication with similarity of learned image features to the training set. Both studies concern mostly large models trained on web-scale data.
+
+\begin{table}[h]
+\centering
+\caption{How this project relates to the cited work.}
+\label{tab:related}
+\small
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+Study & Method & Data & Limitation addressed here\\
+\midrule
+\citet{ho2020} & DDPM, linear schedule & CIFAR-10, LSUN, CelebA-HQ & single schedule, 1000 sampling steps\\
+\citet{nichol2021} & cosine schedule, learned variances & CIFAR-10, ImageNet $64\times64$ & large compute budget\\
+\citet{song2021ddim} & DDIM & CIFAR-10, CelebA, LSUN & compared only with DDPM\\
+\citet{lipman2023} & flow matching & ImageNet $32/64/128$ & large compute budget\\
+\citet{carlini2023} & extraction attack & large pretrained models, CIFAR-10 & no small, controlled comparison\\
+This report & all of the above, one U-Net & Flowers-102, $64\times64$ & free-GPU budget, one seed\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Our contribution is a controlled comparison under a very small budget: the same network, data, training length and evaluation protocol for all methods, with a memorization analysis at the scale where memorization is a realistic concern.
+
+\section{Data}\label{sec:data}
+
+\subsection{Source and access}\label{sec:data-access}
+We use the Oxford 102 Category Flower data set \citep{nilsback2008,vggflowers}, which contains photographs of 102 flower species common in the United Kingdom. The data are downloaded with \texttt{torchvision.datasets.Flowers102}; the official page lists the data under the terms of the Visual Geometry Group, and we do not redistribute the images. The labels (species) are \emph{not} used by any model; they serve only to stratify the data split. \Cref{tab:data} summarizes the data.
+
+\begin{table}[h]
+\centering
+\caption{Summary of the data after our preprocessing.}
+\label{tab:data}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Property & Value\\
+\midrule
+Number of images (three official splits merged) & \num{8189}\\
+Classes (species) & 102 (40 to 258 images per class)\\
+Original size & about $500$ px on the shorter side\\
+Stored size & $64\times64$ RGB, 8 bit\\
+Features per image & $64\cdot64\cdot3 = \num{12288}$\\
+Train / validation / test split (stratified, seed 0) & \num{5728} / 818 / \num{1643}\\
+Missing values & none\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Cleaning and preprocessing}
+Every decision that changes the data is listed here together with its reason.
+\begin{itemize}
+\item \textbf{Merging the official splits.} The official splits are unusually small for training (1020 images each for train and validation), so we merge all 8189 images and re-split them ourselves.
+\item \textbf{Stratified 70/10/20 split.} Images are shuffled within each class (seed 0) and cut at 70\%, 10\% and 20\%, giving \num{5728} training, 818 validation and \num{1643} test images. The index lists are saved in a file and the same split is used by every experiment. Models are trained on the training split only. The test split is used only for the final FID, KID and memorization numbers; the validation split was not needed for model selection because no hyperparameter was tuned on a per-model basis (\cref{sec:protocol}).
+\item \textbf{Resizing and cropping.} The shorter side is resized to 64 pixels (bicubic) and the image is center-cropped to $64\times64$. The aspect-ratio histogram in \cref{fig:eda-sizes} shows that most photographs are landscape with ratios of about $4{:}3$ or $3{:}2$, so the crop removes the left and right margins; in the examples the flower is mostly centered.
+\item \textbf{Scaling.} Pixels are mapped to $[-1,1]$ on the fly, $x = 2u/255 - 1$, which matches the scale of the Gaussian noise of the diffusion process. No statistics are fitted on the data, so no information can leak from the test split.
+\item \textbf{Horizontal flips.} Random flips are applied on the fly to training batches only, which doubles the effective number of training images. Flowers are close to mirror-symmetric, so flips do not change the data distribution in a harmful way; we test this assumption with an ablation (\cref{sec:ablation}).
+\item \textbf{Duplicates and outliers.} We did not remove any images. The data set has no missing values.
+\end{itemize}
+
+\subsection{Exploratory analysis}
+\Cref{fig:eda} shows random examples, the class sizes and the original aspect ratios. The data are strongly varied in colour, background and pose, which makes the generative task hard for a small model. The classes are imbalanced: class sizes range from 40 (class 0) to 258 (class 50) images, so common species such as class 50 are over-represented in the training split compared with rare ones. Because our models are unconditional, we expect generated flowers to follow the same imbalance, and the stratified split keeps the class proportions nearly identical in the train and test splits.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{eda_samples.png}\\[4pt]
+\includegraphics[width=\linewidth]{eda_class_counts.png}
+\caption{Exploratory figure. \textbf{Top:} 24 random images after preprocessing (64$\times$64) with their class index. \textbf{Bottom:} number of images per class (min 40, max 258).}
+\label{fig:eda}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\linewidth]{eda_sizes.png}
+\caption{Original image geometry. \textbf{Left:} shorter side before resizing (almost all images have 500 px). \textbf{Right:} aspect ratio (width/height) of the originals; peaks at about $1.33$ and $1.5$ show that most photographs are landscape and are cropped at the sides.}
+\label{fig:eda-sizes}
+\end{figure}
+
+\paragraph{A simple baseline: PCA} A classical baseline that needs no neural network is to fit a principal component analysis \citep{pearson1901,jolliffe2016} to the training images and sample from a Gaussian in the principal subspace. Let $\X\in\R^{n\times p}$ with $n=5728$ and $p=12288$ be the centered training images with singular value decomposition $\X=\mathbf{U}\bm\Sigma\mathbf{V}^\top$ and let $\lambda_k$ be the variance of component $k$. We keep $d$ components, draw $\mathbf{z}\sim\mathcal N(\mathbf 0,\operatorname{diag}(\lambda_1,\dots,\lambda_d))$ and sample $\x=\bm\mu+\mathbf V_d\mathbf z$, where $\bm\mu$ is the mean training image. \Cref{fig:pca} shows that the spectrum decays slowly: $k_{90}=414$, $k_{95}=880$ and $k_{99}=2361$ components are needed to explain 90, 95 and 99\% of the variance, so the images are far from low-dimensional. The test reconstruction error decreases more slowly than the training error and the gap opens for $d\gtrsim 500$, because $d$ approaches the number of training images and the basis overfits. We sample from the $d=880$ model. The samples (\cref{fig:pca-samples}) are blobs with plausible colours but no flower structure, and the baseline reaches an FID of $320.7$ (\cref{sec:results}). The PCA baseline therefore shows that the Gaussian second-order structure of the data is not enough to generate flowers.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{pca_scree.png}\\[4pt]
+\includegraphics[width=0.55\linewidth]{pca_recon_error.png}
+\caption{PCA of the training images. \textbf{Top:} eigenvalues (variance of each component, logarithmic axis) and cumulative explained variance. \textbf{Bottom:} reconstruction mean squared error (pixel scale $[0,1]$) on the training and test splits against the number $d$ of retained components. The gap between the two curves opens at $d\gtrsim 500$ and the training error reaches zero at $d=n$.}
+\label{fig:pca}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{pca_gauss_samples.png}
+\caption{Samples of the PCA-Gaussian baseline with $d=880$ components (95\% of the variance). The colour statistics resemble flowers but there is no object structure.}
+\label{fig:pca-samples}
+\end{figure}
+
+\section{Methodology}\label{sec:method}
+
+\subsection{Notation}
+An image is $\x_0\in[-1,1]^{3\times64\times64}$. The training distribution is the empirical distribution of the \num{5728} training images. $\bm\epsilon\sim\mathcal N(\mathbf 0,\mathbf I)$ denotes Gaussian noise and $\theta$ the network parameters.
+
+\subsection{DDPM and noise schedules}
+The forward process adds Gaussian noise with variances $\beta_1,\dots,\beta_T$ \citep{ho2020}. With $\alpha_t=1-\beta_t$ and $\bar\alpha_t=\prod_{s\le t}\alpha_s$, any step can be sampled in closed form,
+\begin{equation}
+q(\x_t\mid\x_0)=\mathcal N\!\big(\sqrt{\bar\alpha_t}\,\x_0,\;(1-\bar\alpha_t)\mathbf I\big),\qquad \x_t=\sqrt{\bar\alpha_t}\,\x_0+\sqrt{1-\bar\alpha_t}\,\bm\epsilon .
+\label{eq:forward}
+\end{equation}
+A network $\bm\epsilon_\theta(\x_t,t)$ is trained to predict the noise with the simplified loss
+\begin{equation}
+\mathcal L_{\text{DDPM}}(\theta)=\E_{\x_0,\,t\sim\mathcal U\{1,\dots,T\},\,\bm\epsilon}\big\|\bm\epsilon-\bm\epsilon_\theta(\x_t,t)\big\|_2^2 .
+\label{eq:loss-ddpm}
+\end{equation}
+We compare two schedules for $T=1000$ (\cref{fig:schedules}). The \emph{linear} schedule of \citet{ho2020} has $\beta_t$ increasing linearly from $10^{-4}$ to $0.02$. The \emph{cosine} schedule of \citet{nichol2021} is defined through
+\begin{equation}
+\bar\alpha_t=\frac{f(t)}{f(0)},\quad f(t)=\cos^2\!\Big(\frac{t/T+s}{1+s}\cdot\frac\pi2\Big),\quad s=0.008,\qquad \beta_t=\min\!\Big(1-\frac{\bar\alpha_t}{\bar\alpha_{t-1}},\,0.999\Big).
+\label{eq:cosine}
+\end{equation}
+The cosine schedule decreases $\bar\alpha_t$ more slowly at the beginning and the end, so fewer steps are spent at noise levels where the image is already destroyed. Both models are trained with $T=1000$; we did not vary $T$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{fig_schedules.pdf}
+\caption{The two noise schedules with $T=1000$. \textbf{Left:} the signal fraction $\bar\alpha_t$. The linear schedule loses most of the signal in the first half of the chain, the cosine schedule decreases more gradually. \textbf{Right:} the per-step noise variance $\beta_t$ on a logarithmic axis.}
+\label{fig:schedules}
+\end{figure}
+
+\subsection{Samplers: DDIM and flow matching}
+\paragraph{DDIM} Given a sub-sequence of $S$ time steps $\tau_1>\dots>\tau_S$ taken equally spaced in $\{0,\dots,T-1\}$, the deterministic DDIM sampler \citep{song2021ddim} (variance parameter $\eta=0$) starts from $\x_{\tau_1}\sim\mathcal N(\mathbf 0,\mathbf I)$ and iterates
+\begin{equation}
+\hat\x_0=\operatorname{clip}\!\Big(\frac{\x_{\tau_i}-\sqrt{1-\bar\alpha_{\tau_i}}\,\bm\epsilon_\theta(\x_{\tau_i},\tau_i)}{\sqrt{\bar\alpha_{\tau_i}}},-1,1\Big),\quad
+\x_{\tau_{i+1}}=\sqrt{\bar\alpha_{\tau_{i+1}}}\,\hat\x_0+\sqrt{1-\bar\alpha_{\tau_{i+1}}}\;\hat{\bm\epsilon}_i,
+\label{eq:ddim}
+\end{equation}
+where $\hat{\bm\epsilon}_i$ is the noise consistent with the clipped $\hat\x_0$ and $\bar\alpha$ after the last step is $1$. One network evaluation is needed per step, so the cost is $S$ evaluations. The same trained DDPM network is used for every $S$.
+
+\paragraph{Flow matching} For flow matching \citep{lipman2023,liu2023} we use the linear path $\x_s=(1-s)\bm\epsilon+s\,\x_0$, $s\in[0,1]$, whose velocity is constant, $\x_0-\bm\epsilon$. The same U-Net is trained to predict it,
+\begin{equation}
+\mathcal L_{\text{FM}}(\theta)=\E_{\x_0,\;s\sim\mathcal U[0,1],\;\bm\epsilon}\big\|(\x_0-\bm\epsilon)-\bm v_\theta(\x_s,s)\big\|_2^2 ,
+\label{eq:loss-fm}
+\end{equation}
+where the continuous time $s$ is multiplied by $1000$ before the sinusoidal embedding. Samples are generated by integrating $\mathrm d\x/\mathrm ds=\bm v_\theta(\x,s)$ from $s=0$ to $1$ with $S$ explicit Euler steps, $\x_{k+1}=\x_k+\tfrac1S\bm v_\theta(\x_k,k/S)$, starting from Gaussian noise. As for DDIM, the cost is $S$ network evaluations. A flow model has no noise schedule and no $T$.
+
+\subsection{Network, training and the three models}
+All models use the same U-Net \citep{ronneberger2015}, written from scratch in PyTorch \citep{paszke2019}: base width 64 with channel multipliers $(1,2,2,4)$ at resolutions $64,32,16,8$, two residual blocks per resolution, group normalization \citep{wu2018}, SiLU activations \citep{elfwing2018}, self-attention \citep{vaswani2017} at the $16\times16$ resolution and in the middle block, and the time step injected into every residual block through a learned projection of a sinusoidal embedding. The network has $17.22$ million parameters. Training uses AdamW \citep{loshchilov2019} (learning rate $2\cdot10^{-4}$, no weight decay, gradient clipping at norm $1$), batch size $64$, $10\,000$ steps (about $112$ epochs of the training split), fp16 mixed precision with a gradient scaler (the T4 GPU has no bf16 support), random horizontal flips, and an exponential moving average of the weights \citep{polyak1992} with decay $0.9999$ and the usual warm-up of the decay; all samples are drawn with the EMA weights unless stated otherwise. We train three models with training seed $0$: \texttt{cosine\_s0} and \texttt{linear\_s0} (DDPM with the two schedules) and \texttt{flow\_s0} (flow matching). One run takes roughly one to one and a half hours on a free Colab T4 GPU.
+
+\subsection{Evaluation metrics}\label{sec:metrics}
+\paragraph{FID and KID} The Fr\'echet inception distance \citep{heusel2017} fits Gaussians $\mathcal N(\bm\mu_r,\bm\Sigma_r)$ and $\mathcal N(\bm\mu_g,\bm\Sigma_g)$ to the 2048-dimensional pooled Inception-v3 features of real and generated images,
+\begin{equation}
+\operatorname{FID}=\|\bm\mu_r-\bm\mu_g\|_2^2+\tr\!\Big(\bm\Sigma_r+\bm\Sigma_g-2(\bm\Sigma_r\bm\Sigma_g)^{1/2}\Big).
+\label{eq:fid}
+\end{equation}
+The kernel inception distance \citep{binkowski2018} is the squared maximum mean discrepancy with a cubic polynomial kernel between the same features, averaged over 50 random subsets of 500 images; we report its mean and standard deviation over subsets. Both metrics are computed with TorchMetrics \citep{detlefsen2022}, which resizes the $64\times64$ images to $299\times299$ internally. Because FID with $64\times64$ images and about $1.6$ thousand samples is biased and not comparable with published values on other data sets, we only compare numbers computed by the same code, the same $N$ and the same reference set. The \emph{reference} set is always the test split ($1643$ images) and every method generates exactly $N=1643$ images.
+
+\paragraph{Sanity checks} Before evaluating any model we checked the FID implementation (\cref{tab:baselines}): two disjoint sets of real images must be close, and noise must be far.
+
+\paragraph{Memorization} A generative model that copies training images could achieve a good FID. For each generated image we find its nearest training image and compare the distance with the \emph{natural} distance between held-out real images and the training set. Let $d(\cdot)$ denote the distance to the nearest training image and $\tau$ the $5$th percentile of $d$ over the test images. We report the fraction of generated images with $d<\tau$. For independent samples from the same distribution this fraction is about $5\%$ by construction, and a value much larger than $5\%$ signals copying. We use two distances: the RMS pixel distance on $[-1,1]$ images (pixel space) and the cosine distance between Inception pool features (feature space), which is more robust to small shifts and colour changes. Medians of $d$ are reported as well.
+
+\subsection{Experimental protocol}\label{sec:protocol}
+\paragraph{Fixed design choices} No hyperparameter was tuned per model: all models use the same network, optimizer, learning rate, batch size and number of steps. The validation split was therefore not used to select models, and every reported FID is computed on the test split for the configurations listed here.
+
+\paragraph{Experiments} (E1) \emph{Main comparison and step sweep:} DDIM with $S\in\{10,20,50,100\}$ for the two schedules, Euler with $S\in\{5,10,20,50\}$ for flow matching. (E2) \emph{Ablations} of the cosine DDPM (DDIM-50): training without EMA (raw weights are sampled), without horizontal flips, and without self-attention. Each ablation is a separate training run with seed $0$. (E3) \emph{Memorization} in pixel and feature space. (E4) \emph{Timing:} seconds per $1000$ images, measured on the same T4 GPU in fp32 inference.
+
+\paragraph{Seeds} The assignment asks for means and standard deviations over several training seeds. Because of the compute limit (a free Colab T4, about $1.3$ hours per model) every model was trained \emph{once} (seed $0$), so we cannot report seed variance of FID. KID standard deviations are over random subsets of the generated images, not over training runs. We therefore interpret only large differences (tens of FID points) as evidence and treat differences below about $3$ FID points as undecided; this is a limitation that we discuss in \cref{sec:discussion}.
+
+\section{Results}\label{sec:results}
+
+All numbers in this section are computed on the test split with $N=1643$ generated images and come from the evaluation code in the repository (\texttt{results/eval/*.json}).
+
+\subsection{Sanity checks and baselines}
+\begin{table}[h]
+\centering
+\caption{FID on the test split ($N=1643$) for reference sets and baselines. Real training images are the best possible ``generator''; noise and the PCA-Gaussian baseline are the lower anchors.}
+\label{tab:baselines}
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+Generated set & FID (test) $\downarrow$\\
+\midrule
+Real training images (random $1643$ of $5728$) & $15.6$\\
+PCA-Gaussian baseline ($d=880$) & $320.7$\\
+Uniform noise & $479.5$\\
+\bottomrule
+\end{tabular}
+\end{table}
+The FID floor for real images is $15.6$ and not zero because FID is computed from only $1643$ images; this number is the best value a perfect generator could expect with this protocol. The sanity check passed, and the PCA baseline is closer to noise than to real data.
+
+\subsection{Main comparison}
+\begin{table}[h]
+\centering
+\caption{Main results (seed 0, 10\,000 training steps, EMA weights, test split). FID and KID are lower-is-better; KID is the mean $\pm$ standard deviation over $50$ subsets. Time is seconds per $1000$ generated images on a free Colab T4 GPU.}
+\label{tab:main}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Model & Sampler, steps & FID $\downarrow$ & KID $\downarrow$ & Time (s/1000)\\
+\midrule
+DDPM, cosine & DDIM, 50 & $124.0$ & $0.078\pm0.003$ & $243.9$\\
+DDPM, linear & DDIM, 50 & $111.6$ & $0.067\pm0.002$ & $255.2$\\
+Flow matching & Euler, 20 & $\mathbf{56.3}$ & $\mathbf{0.042}\pm0.003$ & $\mathbf{102.9}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+\Cref{tab:main} compares the three models at a typical operating point. Flow matching is far better than both DDPM variants: its FID is about half, its KID is $37$--$46\%$ lower, and it is $2.4$ times faster per image than DDIM-50. The linear schedule beats the cosine schedule by $12.4$ FID points at 50 steps. Both KID standard deviations are small compared with the differences between models, so the ranking is not caused by sampling noise in the subsets. KID does not measure training-seed variance, however, and all three models were trained once. The qualitative grids in \cref{fig:grids} agree with the numbers: DDPM images are saturated with flat backgrounds and little texture, while flow-matching images contain petals, leaves and varied backgrounds at a level of detail that is reasonable for $64\times64$ pixels. Individual samples are still not realistic: petal shapes are often blurred or fused.
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}{0.32\linewidth}\includegraphics[width=\linewidth]{grid_cosine_s0_ddim50.png}\caption{DDPM cosine, DDIM-50}\end{subfigure}\hfill
+\begin{subfigure}{0.32\linewidth}\includegraphics[width=\linewidth]{grid_linear_s0_ddim50.png}\caption{DDPM linear, DDIM-50}\end{subfigure}\hfill
+\begin{subfigure}{0.32\linewidth}\includegraphics[width=\linewidth]{grid_flow_s0_euler20.png}\caption{Flow matching, Euler-20}\end{subfigure}
+\caption{The first 64 generated images of each model (fixed noise seed, EMA weights). Note the saturated, flat colours of the two DDPM models compared with the flow-matching samples.}
+\label{fig:grids}
+\end{figure}
+
+\subsection{Sensitivity to the number of sampling steps and to the schedule (Q1, Q2)}\label{sec:sensitivity}
+\begin{table}[h]
+\centering
+\caption{FID (test, $N=1643$) against the number of sampling steps (network evaluations). A dash means that the setting was not run.}
+\label{tab:steps}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Model and sampler & 5 & 10 & 20 & 50 & 100\\
+\midrule
+DDPM cosine, DDIM & -- & $151.4$ & $129.7$ & $124.0$ & $125.4$\\
+DDPM linear, DDIM & -- & $164.2$ & $127.3$ & $111.6$ & $110.0$\\
+Flow matching, Euler & $69.0$ & $56.6$ & $56.3$ & $56.1$ & --\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.62\linewidth]{fig_fid_vs_steps.png}
+\caption{FID against the number of sampling steps for the three models (single seed; markers are the evaluated settings listed in \cref{tab:steps}).}
+\label{fig:steps}
+\end{figure}
+
+\paragraph{Q1: schedules} With few steps the cosine schedule is better ($151.4$ against $164.2$ at 10 steps), at 20 steps the two schedules are about equal ($129.7$ and $127.3$, a difference we do not interpret), and with 50 or more steps the linear schedule is clearly better ($111.6$ against $124.0$ at 50 and $110.0$ against $125.4$ at 100 steps). A plausible reading of the 10-step result is that the cosine schedule keeps more of the coarse DDIM steps at moderate noise levels, where the image is still recoverable (\cref{fig:schedules}); we did not test this. The better quality of the linear schedule from 50 steps on goes against the motivation of the cosine schedule \citep{nichol2021}, and we did not investigate why. Neither schedule changes the qualitative picture of \cref{fig:overview}.
+
+\paragraph{Q2: number of steps and samplers} For both DDPM models FID decreases with the number of DDIM steps and saturates between 50 and 100 steps; going from 50 to 100 steps doubles the time (\cref{tab:main}, sampling time grows linearly: $51$, $103$, $244$--$255$ and $512$ s per $1000$ images for 10, 20, 50 and 100 steps) without a clear improvement. Flow matching is almost flat: Euler with only 10 steps ($56.6$, $51.8$ s per $1000$ images) is as good as with 50 steps ($56.1$), and even 5 steps give $69.0$ in $26.8$ s, which is better than the best DDPM+DDIM result ($110.0$ at 100 steps and $512$ s). At the same budget of network evaluations flow matching is therefore better than DDIM by $55$ to $108$ FID points. A caveat is that the DDPM networks are trained with 1000 discrete time steps and the flow network with a continuous time, so the comparison is between complete \emph{training and sampling pipelines} and not between samplers on a shared network.
+
+\subsection{Ablation study}\label{sec:ablation}
+\begin{table}[h]
+\centering
+\caption{Ablations of the cosine DDPM with DDIM-50 (each row is a separate run with seed $0$). $\Delta$ is the change in FID relative to the full model. The last column is the fraction of generated images closer to a training image (pixel space) than the 5th percentile of test$\to$train distances (about $5\%$ expected without memorization).}
+\label{tab:ablation}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Variant & FID $\downarrow$ & $\Delta$FID & Pixel-NN fraction\\
+\midrule
+Full model (EMA, flips, attention) & $124.0$ & -- & $0.056$\\
+No EMA (raw weights) & $136.1$ & $+12.1$ & $0.059$\\
+No horizontal flips & $126.3$ & $+2.3$ & $0.057$\\
+No self-attention & $131.6$ & $+7.6$ & $0.066$\\
+\bottomrule
+\end{tabular}
+\end{table}
+Averaging the weights helps most ($+12.1$ FID without EMA), self-attention helps by $7.6$ FID points, and the effect of flips ($+2.3$) is within what we cannot distinguish from run-to-run variation without repeated seeds. The no-flip variant does not memorize more than the full model, so we cannot confirm that flips are needed to prevent memorization at this training length. Even the two clear ablation effects ($12.1$ and $7.6$) are small compared with the difference between DDPM and flow matching ($55$ to $68$ FID points at Euler-20 against DDIM-50), so the choice of the generative framework matters far more than these architectural details.
+
+\subsection{Memorization (Q3)}\label{sec:memorization}
+\begin{table}[h]
+\centering
+\caption{Memorization analysis ($N=1643$ generated images). \emph{Pixel space}: RMS distance on $[-1,1]$ images; the median distance from \emph{test} images to their nearest training image is $0.442$ and the 5th percentile is $\tau=0.323$. \emph{Feature space}: cosine distance of Inception features; test$\to$train median $0.115$, $\tau=0.061$. ``Fraction'' is the share of generated images with a distance below $\tau$.}
+\label{tab:memo}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Pixel space} & \multicolumn{2}{c}{Feature space}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Model (sampler) & Median & Fraction & Median & Fraction\\
+\midrule
+DDPM cosine (DDIM-50) & $0.521$ & $0.056$ & $0.251$ & $0.000$\\
+DDPM linear (DDIM-50) & $0.498$ & $0.055$ & $0.229$ & $0.000$\\
+Flow matching (Euler-20) & $0.387$ & $0.072$ & $0.128$ & $0.001$\\
+Flow matching (Euler-50) & $0.413$ & $0.034$ & -- & --\\
+Flow matching (Euler-10) & $0.345$ & $0.275$ & -- & --\\
+Flow matching (Euler-5) & $0.288$ & $0.915$ & -- & --\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Cref{tab:memo} contains the memorization results. In feature space, which is more robust to small shifts and colour changes, essentially no generated image is closer to a training image than the natural held-out threshold: the fraction is $0$ for both DDPM models and $0.12\%$ (2 of $1643$ images) for flow matching. The median feature distance of the DDPM samples ($0.25$ and $0.23$) is twice the natural test$\to$train distance ($0.115$), so they are \emph{farther} from the training set than real unseen flowers are, which reflects their lower quality, not novelty. The flow-matching samples are at a distance ($0.128$) close to the natural value, which is the best case for a model that generalizes. In pixel space the fractions of DDIM-50 and Euler-20 are close to the $5\%$ expected for independent samples ($5.6\%$, $5.5\%$ and $7.2\%$). The large pixel-space fractions for few Euler steps ($27\%$ at 10 and $92\%$ at 5 steps) are not copies: samples from very few Euler steps are blurry and smooth, and blurry images are close in pixel space to many images; their feature-space behaviour was not evaluated for these settings. \Cref{fig:memo} shows the eight \emph{closest} pairs for each model, which is the worst case among $1643$ samples; none of them is a duplicate (the flow-matching pairs share colour and rough shape but differ in petals and background).
+
+\begin{figure}[t]
+\centering
+\begin{minipage}{0.88\linewidth}
+\centering\small DDPM cosine, DDIM-50\\\includegraphics[width=\linewidth]{memfeat_cosine_s0_ddim50_nn.png}\\[3pt]
+DDPM linear, DDIM-50\\\includegraphics[width=\linewidth]{memfeat_linear_s0_ddim50_nn.png}\\[3pt]
+Flow matching, Euler-20\\\includegraphics[width=\linewidth]{memfeat_flow_s0_euler20_nn.png}
+\end{minipage}
+\caption{The eight generated images with the smallest feature-space distance to the training set (worst cases among $1643$), shown in pairs: the generated image is on the left and its nearest training image on the right (four pairs per row).}
+\label{fig:memo}
+\end{figure}
+
+\section{Discussion}\label{sec:discussion}
+
+\paragraph{Q1 (schedules)} Both schedules produce samples of limited quality at this training length. The cosine schedule is better when sampling with very few steps (10), the linear schedule is better with 50 steps or more, by $12$--$15$ FID points, and the two are equal at 20 steps. We did not vary $T$ and therefore cannot say whether the ranking depends on it. Because the differences between schedules ($12$--$15$ points) are comparable to the ablation effects and no seed variance was measured, we regard the schedule effect as suggestive rather than established.
+
+\paragraph{Q2 (steps and samplers)} DDIM with 20 to 50 steps captures most of the attainable quality of the DDPM networks, and more steps do not help. Flow matching is much better and much cheaper: Euler with 10 steps reaches $56.6$ in $52$ s per $1000$ images, whereas DDIM-100 reaches $110.0$ in $512$ s. The difference between the DDPM and flow pipelines (at least $55$ FID points at equal compute) is the largest effect in this study, more than four times the largest ablation effect, which makes a seed artefact unlikely; this was not tested with repeated seeds. What we cannot say is \emph{why} it is so large. The DDPM samples are saturated and flat, which suggests an under-trained noise predictor or an effect of the $\hat\x_0$ clipping in \cref{eq:ddim}; we did not test these explanations, so they remain hypotheses. A longer training run may narrow the gap.
+
+\paragraph{Q3 (memorization)} With the protocol of \cref{sec:metrics} we find no evidence of memorization, in either pixel or feature space and for none of the three models; the DDPM models are, if anything, too far from the data. For the flow model the median distance to the training set is similar to that of real held-out images, which is the signature of a model that generates new flowers of the same kind rather than copies. This is a reassuring result for a small training set that was seen about $112$ times, and it fits the fact that the models are still far from fitting the data well (FID $\gg$ the $15.6$ floor). We expect memorization to become more of a concern with longer training and better models.
+
+\paragraph{Limitations} (i) \emph{One training seed} per configuration: we cannot report the seed variance and we do not interpret differences below about $3$ FID points; the ranking flow $\succ$ DDPM is much larger than this, but the ranking of the two schedules and of the ablations could change with other seeds. (ii) \emph{Short training} (10\,000 steps, $\approx 112$ epochs) and a small network ($17$ M parameters) on $64\times64$ images; conclusions may differ for longer training. (iii) \emph{FID with small $N$} ($1643$ images) is biased, and numbers are not comparable with published values; only same-protocol comparisons are meaningful. (iv) \emph{No tuning:} we did not tune learning rates, EMA decay or $T$ for any method, and the flow model may profit more from the chosen settings than the DDPM models. (v) \emph{Euler only:} we did not test higher-order ODE solvers or the stochastic DDPM sampler (the $T$-step ancestral sampler was too slow for the evaluation budget). (vi) \emph{Unconditional} generation only; the class labels were not used. (vii) The memorization criterion is a statistical test against held-out images, not a proof; very similar images below the threshold could still exist among the remaining $95\%$.
+
+\section{Conclusion}\label{sec:conclusion}
+On Oxford Flowers-102 at $64\times64$, with one small U-Net, ten thousand training steps and a single seed, flow matching generates clearly better images than DDPM with DDIM sampling (FID $56.3$ at 20 Euler steps against $111.6$ and $124.0$ at 50 DDIM steps for the linear and cosine schedules) and needs fewer and cheaper steps; a PCA-Gaussian baseline reaches $320.7$. DDIM quality saturates after about 50 steps, the linear schedule is better than the cosine schedule from 50 steps on, and EMA and self-attention improve FID by $12.1$ and $7.6$ points. None of the models memorizes the training set according to the pixel and feature distances. The main weakness of the study is the single training seed; the next steps would be repeated seeds, longer training and a test of the explanations offered for the weak DDPM results.
+
+\section*{Declarations}
+\paragraph{Use of AI assistants} The code and the text of this report were developed with the help of an AI assistant (Claude, Anthropic): it wrote and debugged most of the code in the repository and drafted this report, and the experiments were launched and monitored through it on Google Colab. The team members chose the project, the questions and the experiments, reviewed the results and are responsible for the content. [\emph{Team: please check this statement against the course policy and edit the split of work before submission.}]
+\paragraph{Own code and libraries} All models, losses, schedules, samplers and training and evaluation scripts in \texttt{src/} are our own implementation. We use PyTorch \citep{paszke2019} and torchvision (data download and image utilities), and TorchMetrics \citep{detlefsen2022} with torch-fidelity for the Inception network used by FID and KID. No pretrained generative model is used.
+\paragraph{Code and weights} The code, the logs, the results and a notebook that regenerates all figures are in the project repository (link in the README); trained EMA weights of the three models are published as a release of the repository. The Flowers-102 images are not included and are downloaded by the code.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\end{document}

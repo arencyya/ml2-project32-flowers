@@ -13,3 +13,4 @@ _incoming/
 
 # notebooks are added by hand at the end (clean demo only)
 *.ipynb
+!notebooks/*.ipynb
