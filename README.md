@@ -107,4 +107,4 @@ responsible for the content. All models, losses, schedules, samplers and trainin
 from diffusion libraries); PyTorch, torchvision and TorchMetrics (+ torch-fidelity) are used as libraries.
 
 ## License
-To be added when the repository is made public.
+MIT, see `LICENSE`. The Flowers-102 data set has its own terms (see the Oxford VGG page linked above); it is not part of this repository.
