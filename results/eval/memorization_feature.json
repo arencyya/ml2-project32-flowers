@@ -1,0 +1,20 @@
+{
+  "n_generated": 1643,
+  "metric": "cosine distance in Inception pool features, nearest TRAIN image",
+  "test_to_train_median": 0.11496460437774658,
+  "threshold_p5_of_test": 0.06123814731836319,
+  "models": {
+    "cosine_s0_ddim50": {
+      "gen_to_train_median": 0.25078433752059937,
+      "frac_closer_than_p5_test": 0.0
+    },
+    "linear_s0_ddim50": {
+      "gen_to_train_median": 0.22940272092819214,
+      "frac_closer_than_p5_test": 0.0
+    },
+    "flow_s0_euler20": {
+      "gen_to_train_median": 0.12813305854797363,
+      "frac_closer_than_p5_test": 0.0012172854039818048
+    }
+  }
+}

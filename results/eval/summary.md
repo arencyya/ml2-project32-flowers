@@ -2,6 +2,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | cosine_s0_ddim10 | ddpm | cosine | ddim | 10 | True | 151.4 |  |  | 51.49 | 0.07182 |
 | cosine_s0_ddim20 | ddpm | cosine | ddim | 20 | True | 129.7 |  |  | 102.5 | 0.0633 |
+| cosine_noattn_ddim50 | ddpm | cosine | ddim | 50 | True | 131.6 |  |  | 211.1 | 0.06634 |
 | cosine_noema_ddim50 | ddpm | cosine | ddim | 50 | False | 136.1 |  |  | 256.6 | 0.05904 |
 | cosine_noflip_ddim50 | ddpm | cosine | ddim | 50 | True | 126.3 |  |  | 246.8 | 0.0566 |
 | cosine_s0_ddim50 | ddpm | cosine | ddim | 50 | True | 124 | 0.07799 | 0.002959 | 243.9 | 0.056 |

@@ -9,7 +9,7 @@ import argparse, csv, glob, json, os
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--dir", default="outputs/eval")
     a = ap.parse_args()
-    rows = [json.load(open(f)) for f in sorted(glob.glob(f"{a.dir}/*.json"))]
+    rows = [r for r in (json.load(open(f)) for f in sorted(glob.glob(f"{a.dir}/*.json"))) if "objective" in r]  # skip memorization_feature.json etc.
     if not rows:
         raise SystemExit("no eval json files in " + a.dir)
     rows.sort(key=lambda r: (r["objective"], str(r.get("schedule")), r["sampler"], r["sampler_steps"]))
