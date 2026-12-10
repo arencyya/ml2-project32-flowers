@@ -98,7 +98,7 @@ the test split (1643 images) is used only for the final numbers. One training ru
 The scripts assume `/content/project32` as the project directory on Colab.
 
 ## Authors
-Aren Ghazaryan, [team member 2], [team member 3] — Yerevan State University.
+Aren Ghazaryan — Yerevan State University.
 
 ## Use of AI assistance
 The code and the report were developed with the help of an AI assistant (Claude, Anthropic); the team chose the project and the
