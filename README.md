@@ -75,7 +75,8 @@ src/qualitative_grid.py, src/plot_schedules.py   figures for the report
 tests/smoke_test.py    CPU smoke tests with fake data
 run_queue.sh, restore_and_eval.sh, run_ablations.sh, run_job.sh, make_bundle.sh   Colab job scripts
 notebooks/             demo_colab.ipynb (generate from released weights), project32_colab.ipynb (runner for training/evaluation jobs)
-results/               eval (JSON, grids, nearest-neighbour figures, summary), eda, pca, train_logs of the ablations
+results/               eval (JSON, grids, nearest-neighbour figures, summary), eda, pca, train_logs (loss logs and arguments of all runs),
+                       logs (job queue and evaluation logs), split_seed0.json (the exact train/val/test split)
 report/                LaTeX source of the report (main.tex, refs.bib, figures/) and main.pdf
 ```
 
